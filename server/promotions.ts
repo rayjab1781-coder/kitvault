@@ -4,7 +4,11 @@ type Promotion = {
   offer: string;
 } & ({ type: 'percentage'; percent: number; collection?: 'retro' } | { type: 'fixed'; amount: number; minimumSubtotal: number } | { type: 'free-shipping' });
 
+export const christmasSaleCode = 'CHRISTMAS15';
+export const christmasSaleEnds = Date.parse('2027-01-02T00:00:00Z');
+
 export const promotions: Record<string, Promotion> = {
+  [christmasSaleCode]: { type: 'percentage', percent: 15, active: true, firstOrderOnly: false, offer: 'Christmas Sale' },
   KITVLT10: { type: 'percentage', percent: 10, active: true, firstOrderOnly: true, offer: 'First-order welcome offer' },
   VLT15: { type: 'percentage', percent: 15, active: true, firstOrderOnly: false, offer: '15% shirt discount' },
   COMMENT10: { type: 'percentage', percent: 10, active: true, firstOrderOnly: false, offer: 'YouTube commenter offer' },
@@ -27,7 +31,7 @@ export function getPromotion(code: string | null) {
 export function calculateDiscount(subtotal: number, code: string | null) {
   if (!code) return 0;
   const promo = getPromotion(code);
-  if (!promo?.active) throw new Error("That code isn't valid or has expired.");
+  if (!promo?.active || (normalizePromoCode(code) === christmasSaleCode && Date.now() >= christmasSaleEnds)) throw new Error("That code isn't valid or has expired.");
   if (subtotal <= 0) throw new Error('Add a shirt to your basket first.');
   if (promo.type === 'free-shipping') return 0;
   if (promo.type === 'fixed') {
