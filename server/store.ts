@@ -3,7 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db/index';
 import { baskets, basketItems, orders, rateLimits } from '../db/schema';
 import products from '../data/products.json';
-import { evaluatePromotion, getPromotion } from './promotions';
+import { evaluatePromotion, getPromotion, christmasSaleCode, christmasSaleEnds } from './promotions';
 
 export { products, db, baskets, basketItems, orders, eq, and };
 
@@ -67,7 +67,10 @@ export async function basket(id: string, requestedCode?: string | null) {
   }, { subtotal: 0 });
   const subtotal = totals.subtotal;
   const code = requestedCode === undefined ? stored?.promoCode || null : requestedCode;
-  const result = evaluatePromotion(subtotal, code);
+  const saleActive = Date.now() < christmasSaleEnds;
+  const effectiveCode = code === christmasSaleCode && !saleActive ? null : code;
+  const automaticCode = subtotal > 0 && saleActive ? christmasSaleCode : null;
+  const result = evaluatePromotion(subtotal, effectiveCode || automaticCode);
   const discount = result?.discount || 0;
   const promo = result ? { ...result, discount: result.discount / 100, total: result.total / 100 } : null;
   return { items, subtotal: subtotal / 100, discount: discount / 100, total: (subtotal - discount) / 100, promo };
@@ -101,7 +104,7 @@ export function checkoutTotals(summary: Awaited<ReturnType<typeof basket>>, coun
   const subtotal = Math.round(summary.subtotal * 100);
   const productDiscount = Math.round(summary.discount * 100);
   const shipping = shippingQuote(country, subtotal, summary.promo?.code || null);
-  const deliveryOffset = shipping !== null && summary.promo?.valid && !summary.promo.freeShipping && !summary.promo.firstOrderOnly ? Math.min(shipping, subtotal - productDiscount) : 0;
+  const deliveryOffset = shipping !== null && summary.promo?.valid && !summary.promo.freeShipping && !summary.promo.firstOrderOnly && summary.promo.code !== christmasSaleCode ? Math.min(shipping, subtotal - productDiscount) : 0;
   const discount = productDiscount + deliveryOffset;
   return { subtotal, discount, shipping, deliveryOffset, total: shipping === null ? null : subtotal - discount + shipping };
 }
